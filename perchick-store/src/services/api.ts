@@ -1,7 +1,18 @@
 import { ProductInterface, CategoryInterface } from "@/components/_shared/ProductCard/_types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+function getApiBaseUrl(): string {
+  const configuredUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(
+    /\/$/,
+    ""
+  );
+  if (configuredUrl) {
+    return configuredUrl;
+  }
+  if (process.env.NODE_ENV !== "production") {
+    return "http://localhost:8000";
+  }
+  throw new Error("NEXT_PUBLIC_API_URL belum dikonfigurasi");
+}
 
 export interface FetchProductsParams {
   category?: string;
@@ -29,9 +40,10 @@ export async function fetchProducts(
   }
 
   const queryString = searchParams.toString();
+  const baseUrl = getApiBaseUrl();
   const url = queryString
-    ? `${API_BASE_URL}/products?${queryString}`
-    : `${API_BASE_URL}/products`;
+    ? `${baseUrl}/products?${queryString}`
+    : `${baseUrl}/products`;
 
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
@@ -43,7 +55,7 @@ export async function fetchProducts(
 export async function fetchProductById(
   id: string
 ): Promise<ProductInterface | null> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}`, {
+  const res = await fetch(`${getApiBaseUrl()}/products/${id}`, {
     cache: "no-store",
   });
   if (res.status === 404) {
@@ -56,7 +68,7 @@ export async function fetchProductById(
 }
 
 export async function fetchCategories(): Promise<CategoryInterface[]> {
-  const res = await fetch(`${API_BASE_URL}/categories`, {
+  const res = await fetch(`${getApiBaseUrl()}/categories`, {
     cache: "no-store",
   });
   if (!res.ok) {
@@ -68,7 +80,7 @@ export async function fetchCategories(): Promise<CategoryInterface[]> {
 export async function createProduct(
   newProduct: Omit<ProductInterface, "id">
 ): Promise<ProductInterface> {
-  const res = await fetch(`${API_BASE_URL}/products`, {
+  const res = await fetch(`${getApiBaseUrl()}/products`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(newProduct),
@@ -83,7 +95,7 @@ export async function updateProduct(
   id: string,
   updatedData: Partial<ProductInterface>
 ): Promise<ProductInterface> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}`, {
+  const res = await fetch(`${getApiBaseUrl()}/products/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(updatedData),
@@ -120,7 +132,7 @@ export async function loginAdmin(
   username: string,
   password: string
 ): Promise<AdminLoginResponse> {
-  const res = await fetch(`${API_BASE_URL}/auth/login`, {
+  const res = await fetch(`${getApiBaseUrl()}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -139,7 +151,7 @@ export async function generateAiProductDraft(
   prompt: string,
   token: string
 ): Promise<AiProductDraftResponse> {
-  const res = await fetch(`${API_BASE_URL}/ai/product-draft`, {
+  const res = await fetch(`${getApiBaseUrl()}/ai/product-draft`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -158,7 +170,7 @@ export async function generateAiProductDraft(
 }
 
 export async function deleteProduct(id: string): Promise<boolean> {
-  const res = await fetch(`${API_BASE_URL}/products/${id}`, {
+  const res = await fetch(`${getApiBaseUrl()}/products/${id}`, {
     method: "DELETE",
   });
   if (!res.ok) {
