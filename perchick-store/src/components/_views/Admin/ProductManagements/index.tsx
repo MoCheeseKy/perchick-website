@@ -2,10 +2,17 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
-import { Plus, Search, Edit2, Trash2, X, RefreshCw, ExternalLink } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, X, RefreshCw, ExternalLink, Sparkles, Lock } from "lucide-react";
 import Wrapper from "@/components/_shared/Wrapper";
 import { ProductInterface } from "@/components/_shared/ProductCard/_types";
-import { fetchProducts, createProduct, updateProduct, deleteProduct } from "@/services/api";
+import {
+  fetchProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  loginAdmin,
+  generateAiProductDraft,
+} from "@/services/api";
 import { formatRupiah } from "@/lib/utils";
 import { validateProductForm } from "@/lib/product-logic";
 import { Button } from "@/components/ui/button";
@@ -42,6 +49,17 @@ export default function ProductManagementsView({
   const [formData, setFormData] = useState<ProductFormData>(INITIAL_FORM_DATA);
   const [submitting, setSubmitting] = useState(false);
 
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [loginUsername, setLoginUsername] = useState("admin");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -53,6 +71,15 @@ export default function ProductManagementsView({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const savedToken = sessionStorage.getItem("perchick_admin_token");
+      if (savedToken) {
+        setAdminToken(savedToken);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let ignore = false;
@@ -90,6 +117,8 @@ export default function ProductManagementsView({
   const handleOpenCreateModal = () => {
     setEditingProduct(null);
     setFormData(INITIAL_FORM_DATA);
+    setAiError(null);
+    setAiNotice(null);
     setIsModalOpen(true);
   };
 
@@ -107,7 +136,72 @@ export default function ProductManagementsView({
       description: product.description,
       isFeatured: !!product.isFeatured,
     });
+    setAiError(null);
+    setAiNotice(null);
     setIsModalOpen(true);
+  };
+
+  const handleAdminLogin = async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const result = await loginAdmin(loginUsername, loginPassword);
+      sessionStorage.setItem("perchick_admin_token", result.accessToken);
+      setAdminToken(result.accessToken);
+      setLoginPassword("");
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Gagal login admin");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminLogout = () => {
+    sessionStorage.removeItem("perchick_admin_token");
+    setAdminToken(null);
+  };
+
+  const handleGenerateAiDraft = async () => {
+    if (!adminToken) {
+      setAiError("Silakan login admin terlebih dahulu.");
+      return;
+    }
+
+    setAiLoading(true);
+    setAiError(null);
+    setAiNotice(null);
+
+    try {
+      const res = await generateAiProductDraft(aiPrompt, adminToken);
+      setFormData((prev) => ({
+        ...prev,
+        name: res.draft.name,
+        category: res.draft.category,
+        categoryName: res.draft.categoryName,
+        price: res.draft.price,
+        originalPrice: res.draft.price,
+        weight: res.draft.weight,
+        stock: res.draft.stock,
+        image: res.draft.image,
+        description: res.draft.description,
+        isFeatured: res.draft.isFeatured,
+      }));
+      setAiNotice(
+        res.usedFallback
+          ? `Draf AI terisi dengan fallback aman pada field: ${res.fallbackFields.join(", ")}. Periksa ulang lalu klik Simpan.`
+          : "Draf AI berhasil mengisi form. Periksa ulang lalu klik Simpan untuk menyimpan ke database."
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Gagal membuat draf AI";
+      if (message.toLowerCase().includes("token") || message.toLowerCase().includes("sesi")) {
+        sessionStorage.removeItem("perchick_admin_token");
+        setAdminToken(null);
+      }
+      setAiError(message);
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -339,6 +433,90 @@ export default function ProductManagementsView({
                 >
                   <X className="h-5 w-5" />
                 </Button>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50/70 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-orange-800">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Asisten Draf Produk AI (Human-in-the-Loop)</span>
+                  </div>
+                  {adminToken && (
+                    <button
+                      type="button"
+                      onClick={handleAdminLogout}
+                      className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-800"
+                    >
+                      Keluar Sesi
+                    </button>
+                  )}
+                </div>
+
+                {!adminToken ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-neutral-600 flex items-center gap-1">
+                      <Lock className="h-3 w-3 shrink-0" />
+                      <span>Login admin diperlukan untuk mengakses endpoint AI.</span>
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        placeholder="Username admin"
+                        value={loginUsername}
+                        onChange={(e) => setLoginUsername(e.target.value)}
+                      />
+                      <Input
+                        type="password"
+                        placeholder="Password admin"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                      />
+                    </div>
+                    {authError && (
+                      <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                        {authError}
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="dark"
+                      disabled={authLoading}
+                      onClick={handleAdminLogin}
+                      className="w-full"
+                    >
+                      {authLoading ? "Memverifikasi..." : "Login Admin untuk Fitur AI"}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Textarea
+                      rows={2}
+                      placeholder="Contoh: Nugget ayam keju lumer 500 gr harga 48rb stok 30 pcs cocok untuk bekal anak"
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                    />
+                    {aiError && (
+                      <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                        {aiError}
+                      </p>
+                    )}
+                    {aiNotice && (
+                      <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                        {aiNotice}
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={aiLoading}
+                      onClick={handleGenerateAiDraft}
+                      className="w-full gap-1.5"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{aiLoading ? "Menghasilkan Draf..." : "Isi Form Draf dengan AI"}</span>
+                    </Button>
+                  </div>
+                )}
               </div>
 
               <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">

@@ -94,6 +94,69 @@ export async function updateProduct(
   return res.json();
 }
 
+export interface AdminLoginResponse {
+  accessToken: string;
+  username: string;
+  role: string;
+}
+
+export interface AiProductDraftResponse {
+  draft: {
+    name: string;
+    category: string;
+    categoryName: string;
+    price: number;
+    weight: string;
+    stock: number;
+    image: string;
+    description: string;
+    isFeatured: boolean;
+  };
+  usedFallback: boolean;
+  fallbackFields: string[];
+}
+
+export async function loginAdmin(
+  username: string,
+  password: string
+): Promise<AdminLoginResponse> {
+  const res = await fetch(`${API_BASE_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => null);
+    throw new Error(
+      errorBody?.message || `Gagal login admin (${res.status})`
+    );
+  }
+  return res.json();
+}
+
+export async function generateAiProductDraft(
+  prompt: string,
+  token: string
+): Promise<AiProductDraftResponse> {
+  const res = await fetch(`${API_BASE_URL}/ai/product-draft`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ prompt }),
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => null);
+    throw new Error(
+      errorBody?.message || `Gagal membuat draf AI (${res.status})`
+    );
+  }
+  return res.json();
+}
+
 export async function deleteProduct(id: string): Promise<boolean> {
   const res = await fetch(`${API_BASE_URL}/products/${id}`, {
     method: "DELETE",
