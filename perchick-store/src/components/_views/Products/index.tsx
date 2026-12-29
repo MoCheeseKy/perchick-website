@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, RotateCcw } from "lucide-react";
 import Wrapper from "@/components/_shared/Wrapper";
@@ -12,6 +12,8 @@ import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ProductsViewProps } from "./_types";
 
+const PAGE_SIZE = 4;
+
 export default function ProductsView({ initialProducts }: ProductsViewProps) {
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get("category") || "all";
@@ -22,6 +24,7 @@ export default function ProductsView({ initialProducts }: ProductsViewProps) {
   const selectedCategory = userCategory ?? categoryParam;
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("default");
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [loading, setLoading] = useState(!initialProducts);
 
   useEffect(() => {
@@ -54,6 +57,7 @@ export default function ProductsView({ initialProducts }: ProductsViewProps) {
         });
         if (!ignore) {
           setProducts(prodData);
+          setVisibleCount(PAGE_SIZE);
         }
       } catch (err) {
         console.error(err);
@@ -70,13 +74,20 @@ export default function ProductsView({ initialProducts }: ProductsViewProps) {
     };
   }, [selectedCategory, searchQuery, sortBy]);
 
-  const filteredProducts = products;
+  const visibleProducts = useMemo(() => {
+    return products.slice(0, visibleCount);
+  }, [products, visibleCount]);
 
-  const handleReset = () => {
+  const handleLoadMore = useCallback(() => {
+    setVisibleCount((prev) => prev + PAGE_SIZE);
+  }, []);
+
+  const handleReset = useCallback(() => {
     setUserCategory("all");
     setSearchQuery("");
     setSortBy("default");
-  };
+    setVisibleCount(PAGE_SIZE);
+  }, []);
 
   return (
     <div className="py-8 pb-20">
@@ -149,21 +160,36 @@ export default function ProductsView({ initialProducts }: ProductsViewProps) {
         </div>
 
         <div className="mb-4 text-xs text-neutral-400">
-          Menampilkan <strong className="text-neutral-800">{filteredProducts.length}</strong> produk
+          Menampilkan <strong className="text-neutral-800">{visibleProducts.length}</strong> dari <strong className="text-neutral-800">{products.length}</strong> produk
         </div>
 
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-            {[...Array(8)].map((_, i) => (
+            {[...Array(4)].map((_, i) => (
               <div key={i} className="h-72 rounded-2xl bg-neutral-200/70 animate-pulse" />
             ))}
           </div>
-        ) : filteredProducts.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+        ) : visibleProducts.length > 0 ? (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+              {visibleProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+
+            {visibleCount < products.length && (
+              <div className="mt-8 flex justify-center">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={handleLoadMore}
+                  className="font-bold rounded-xl"
+                >
+                  Muat Lebih Banyak ({products.length - visibleCount} tersisa)
+                </Button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="p-16 text-center border border-dashed border-neutral-200 rounded-2xl bg-white space-y-3">
             <h3 className="font-bold text-sm text-neutral-800">

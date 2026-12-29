@@ -86,6 +86,7 @@ export default function HomeView({ initialProducts }: HomeViewProps) {
                     alt="Olahan Ayam Perchick"
                     fill
                     priority
+                    sizes="(max-width: 768px) 320px, 384px"
                     className="object-cover"
                   />
                 </div>

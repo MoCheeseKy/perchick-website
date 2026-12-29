@@ -9,6 +9,7 @@ import ProductCard from "@/components/_shared/ProductCard";
 import { ProductInterface } from "@/components/_shared/ProductCard/_types";
 import { fetchProductById, fetchProducts } from "@/services/api";
 import { formatRupiah } from "@/lib/utils";
+import { calculateOrderTotal } from "@/lib/product-logic";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DetailProductsViewProps } from "./_types";
@@ -83,7 +84,10 @@ export default function DetailProductsView({
     );
   }
 
-  const totalPrice = product.price * quantity;
+  const totalPrice =
+    product.stock > 0
+      ? calculateOrderTotal(product.price, quantity, product.stock)
+      : 0;
 
   const handleWhatsAppOrder = () => {
     const text = encodeURIComponent(

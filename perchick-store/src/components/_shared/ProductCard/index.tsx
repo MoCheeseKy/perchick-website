@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Star } from "lucide-react";
@@ -8,7 +9,7 @@ import { formatRupiah, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-export default function ProductCard({
+function ProductCard({
   product,
   className = "",
 }: ProductCardInterface) {
@@ -28,7 +29,8 @@ export default function ProductCard({
             src={product.image}
             alt={product.name}
             fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            loading="lazy"
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="object-cover transition-transform duration-300 group-hover:scale-105"
           />
 
@@ -86,3 +88,5 @@ export default function ProductCard({
     </div>
   );
 }
+
+export default memo(ProductCard);

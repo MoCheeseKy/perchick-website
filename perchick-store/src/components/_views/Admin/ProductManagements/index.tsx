@@ -7,6 +7,7 @@ import Wrapper from "@/components/_shared/Wrapper";
 import { ProductInterface } from "@/components/_shared/ProductCard/_types";
 import { fetchProducts, createProduct, updateProduct, deleteProduct } from "@/services/api";
 import { formatRupiah } from "@/lib/utils";
+import { validateProductForm } from "@/lib/product-logic";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -111,6 +112,14 @@ export default function ProductManagementsView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const validation = validateProductForm(formData);
+    if (!validation.valid) {
+      const firstError = Object.values(validation.errors)[0];
+      alert(firstError);
+      return;
+    }
+
     setSubmitting(true);
 
     const categoryNamesMap: Record<string, string> = {
@@ -238,6 +247,8 @@ export default function ProductManagementsView({
                               src={prod.image}
                               alt={prod.name}
                               fill
+                              loading="lazy"
+                              sizes="44px"
                               className="object-cover"
                             />
                           </div>
